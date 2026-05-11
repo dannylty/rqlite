@@ -280,3 +280,39 @@ func (s *simpleDialer) Dial(address string, timeout time.Duration) (net.Conn, er
 	}
 	return conn, nil
 }
+
+func Test_readResponseMessageTooLarge(t *testing.T) {
+	// Create a listener that sends a message with a size larger than maxMessageSize
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+
+	go func() {
+		conn, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+
+		// Send a header with a size larger than maxMessageSize
+		b := make([]byte, protoBufferLengthSize)
+		binary.LittleEndian.PutUint64(b, maxMessageSize+1)
+		conn.Write(b)
+	}()
+
+	conn, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	_, err = readResponse(conn, time.Second)
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+	if !strings.Contains(err.Error(), "message too large") {
+		t.Fatalf("expected 'message too large' error, got: %v", err)
+	}
+}

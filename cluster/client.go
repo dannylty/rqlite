@@ -22,6 +22,15 @@ const (
 	maxRetries      = 8
 
 	protoBufferLengthSize = 8
+
+	// maxMessageSize is the maximum size of a message that can be received.
+	// This prevents a malicious node from causing an OOM by sending a very large message size.
+	maxMessageSize = 64 * 1024 * 1024 // 64 MB
+)
+
+var (
+	// ErrMessageTooLarge is returned when a message exceeds the maximum allowed size.
+	ErrMessageTooLarge = errors.New("message too large")
 )
 
 // Client allows communicating with a remote node.
@@ -492,6 +501,10 @@ func readResponse(conn net.Conn, timeout time.Duration) ([]byte, error) {
 		return nil, fmt.Errorf("read protobuf length: %w", err)
 	}
 	sz := binary.LittleEndian.Uint64(b[0:])
+
+	if sz > maxMessageSize {
+		return nil, fmt.Errorf("%w: size %d exceeds limit %d", ErrMessageTooLarge, sz, maxMessageSize)
+	}
 
 	// Read in the actual response.
 	p := make([]byte, sz)

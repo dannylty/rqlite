@@ -261,6 +261,10 @@ func (s *Service) handleConn(conn net.Conn) {
 		}
 		sz := binary.LittleEndian.Uint64(b[0:])
 
+		if sz > maxMessageSize {
+			return
+		}
+
 		p := make([]byte, sz)
 		_, err = io.ReadFull(conn, p)
 		if err != nil {
