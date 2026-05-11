@@ -289,6 +289,24 @@ func Test_DoubleJoinOKSecondNode(t *testing.T) {
 	}
 }
 
+func Test_JoinTooManyRedirects(t *testing.T) {
+	// Create a server that always redirects to itself (infinite redirect loop)
+	var redirectURL string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, redirectURL, http.StatusMovedPermanently)
+	}))
+	defer ts.Close()
+
+	redirectURL = ts.URL + "/join"
+
+	joiner := NewJoiner("127.0.0.1", 1, 0, nil)
+
+	_, err := joiner.Do([]string{ts.URL}, "id0", "127.0.0.1:9090", true)
+	if err != ErrJoinFailed {
+		t.Fatalf("expected ErrJoinFailed, got: %v", err)
+	}
+}
+
 func Test_DoubleJoinOKSecondNodeRedirect(t *testing.T) {
 	ts1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	}))

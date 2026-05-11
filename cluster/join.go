@@ -27,7 +27,12 @@ var (
 
 	// ErrNotifyFailed is returned when a node fails to notify another node
 	ErrNotifyFailed = errors.New("failed to notify node")
+
+	// ErrTooManyRedirects is returned when a join request exceeds the maximum number of redirects
+	ErrTooManyRedirects = errors.New("too many redirects")
 )
+
+const maxRedirects = 21
 
 // Joiner executes a node-join operation.
 type Joiner struct {
@@ -128,6 +133,7 @@ func (j *Joiner) join(joinAddr, id, addr string, voter bool) (string, error) {
 		return "", err
 	}
 
+	nRedirects := 0
 	for {
 		// Attempt to join.
 		req, err := http.NewRequest("POST", fullAddr, bytes.NewReader(reqBody))
@@ -164,6 +170,10 @@ func (j *Joiner) join(joinAddr, id, addr string, voter bool) (string, error) {
 		case http.StatusOK:
 			return fullAddr, nil
 		case http.StatusMovedPermanently:
+			nRedirects++
+			if nRedirects > maxRedirects {
+				return "", ErrTooManyRedirects
+			}
 			fullAddr = resp.Header.Get("location")
 			if fullAddr == "" {
 				return "", ErrInvalidRedirect
